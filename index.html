@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>808 Clap with Four Envelopes and Volume</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: #111;
+      color: #fff;
+    }
+    button, input[type=range] {
+      margin: 8px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button {
+      border: none;
+      background: #4cafef;
+      color: #000;
+    }
+    button:hover {
+      background: #3a9dd9;
+    }
+    input[type=range] {
+      width: 300px;
+    }
+  </style>
+</head>
+<body>
+  <h1>808 Clap with Four Envelopes</h1>
+  <div>
+    <button id="start">Start Clap</button>
+    <button id="stop">Stop Clap</button>
+  </div>
+  <div>
+    <label for="volume">Volume: </label>
+    <input type="range" id="volume" min="0" max="1" step="0.01" value="0.5">
+  </div>
+
+  <script>
+    // === Tone.js Patch ===
+    const noise = new Tone.Noise("white").start();
+
+    const bandpass = new Tone.Filter({ type: "bandpass", frequency: 1800, Q: 1 });
+    const highpass = new Tone.Filter({ type: "highpass", frequency: 400 });
+
+    const env1 = new Tone.AmplitudeEnvelope({ attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 });
+    const env2 = new Tone.AmplitudeEnvelope({ attack: 0.001, decay: 0.1, sustain: 0, release: 0.03 });
+    const env3 = new Tone.AmplitudeEnvelope({ attack: 0.001, decay: 0.12, sustain: 0, release: 0.04 });
+    const env4 = new Tone.AmplitudeEnvelope({ attack: 0.001, decay: 0.14, sustain: 0, release: 0.05 });
+
+    // Master gain for volume control
+    const masterGain = new Tone.Gain(0.5).toDestination();
+
+    // Optional reverb
+    const reverb = new Tone.Reverb({ decay: 1.5, wet: 0.3 }).connect(masterGain);
+
+    // Routing
+    noise.connect(bandpass);
+    bandpass.connect(highpass);
+    highpass.fan(env1, env2, env3, env4);
+
+    // Connect envelopes to master gain through reverb
+    env1.connect(reverb);
+    env2.connect(reverb);
+    env3.connect(reverb);
+    env4.connect(reverb);
+
+    // Trigger function
+    function triggerClap(time) {
+      env1.triggerAttackRelease(0.08, time);
+      env2.triggerAttackRelease(0.1, time + 0.015);
+      env3.triggerAttackRelease(0.12, time + 0.03);
+      env4.triggerAttackRelease(0.14, time + 0.045);
+    }
+
+    Tone.Transport.scheduleRepeat((time) => {
+      triggerClap(time);
+    }, "1n");
+
+    // === Buttons Control ===
+    const startBtn = document.getElementById("start");
+    const stopBtn = document.getElementById("stop");
+
+    startBtn.addEventListener("click", async () => {
+      await Tone.start();
+      Tone.Transport.start();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      Tone.Transport.stop();
+    });
+
+    // === Volume Slider Control ===
+    const volumeSlider = document.getElementById("volume");
+    volumeSlider.addEventListener("input", () => {
+      masterGain.gain.value = parseFloat(volumeSlider.value);
+    });
+  </script>
+</body>
+</html>
